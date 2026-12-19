@@ -1,175 +1,130 @@
 # IPv4 Input Handler
 
-This project provides a robust JavaScript utility to manage, validate, and style IP (IPv4) addresses inputs. It dynamically replaces `<input type="ipv4">` elements with an intuitive, segmented interface for entering and managing IPv4 addresses.
+A dependency-free JavaScript plugin for entering an IPv4 address in four connected text boxes. The form submits one value under the original field name.
 
----
+## Installation
 
-## How to use the script
-
-To integrate the IPv4 component into your webpage project, simply include the script in the `<head>` of your HTML document:
+Include the script once in the document head.
 
 ```html
 <script src="https://fcomgx.github.io/IPv4-input-for-Web-Development/ipv4Script.min.js"></script>
 ```
 
-Then, use the custom input type in your forms:
+Use the plugin's `type="ipv4"` marker in your form. The browser treats this as a text input until the script initializes. The following example starts with an address and requires a complete value before submission.
 
 ```html
-<input type="ipv4" name="my_ip_address" id="ip1">
-
+<form method="post">
+  <label for="host">Server address</label>
+  <input type="ipv4" id="host" name="server_ip" value="192.0.2.1" required>
+  <button type="submit">Save</button>
+  <button type="reset">Reset</button>
+</form>
 ```
 
-## Features
+The GitHub Pages URL follows the default branch. For a fixed version, download [v2.1.0](https://github.com/FcoMGX/IPv4-input-for-Web-Development/releases/tag/v2.1.0) and serve `ipv4Script.min.js` yourself.
 
-### General Overview
+## Editing and pasting
 
-* **Segmentation**: Splits the IP address into 4 distinct input fields (octets) for better UX.
-* **Validation**: Ensures that each octet is a number between `0` and `255`.
-* **Input Restriction**: Prevents users from entering non-numeric characters.
-* **Auto-Focus**: Automatically moves the cursor to the next octet after typing 3 digits or pressing the period key (`.`).
-* **Autofill & Paste Support**: Intelligently handles pasting full IP addresses or browser autofill, distributing the values across the octets automatically.
-* **Native Error Reporting**: Uses the browser's native constraint validation API (popovers/tooltips) instead of intrusive `alert()` boxes.
-* **Multilanguage Support**: Error messages automatically adapt to the user's browser language (Supports: EN, ES, FR, IT, PT, DE, ZH, JA).
-* **Dynamic Value Setting**: Enables programmatic setting and retrieval of IPv4 values via JavaScript.
+Type up to three decimal digits per octet. A period or a valid third digit moves focus forward. Backspace in an empty octet moves back. The left and right arrow keys cross octet boundaries at the edges of the text.
 
-> [!IMPORTANT]
-> This utility ensures the integrity of IPv4 inputs by strictly enforcing format rules and synchronising values to a hidden input field for form submission.
+A complete address replaces all four octets, regardless of which one has focus. A shorter paste starts at the focused octet and must fit. Each row starts with `1.2.3.4`.
 
----
+| Focus | Pasted text | Result |
+| --- | --- | --- |
+| Third octet | `20.30` | `1.2.20.30` |
+| Fourth octet | `50` | `1.2.3.50` |
+| Fourth octet | `50.60` | `1.2.3.4` (unchanged) |
+| Fourth octet | `192.0.2.255` | `192.0.2.255` |
 
-## Default Styles
+Malformed pastes leave the existing value intact. The plugin also distributes dotted input supplied by the browser. Leading zeros are interpreted in decimal and removed from the submitted address.
 
-The script applies default styles to ensure a clean appearance. You can override these in your own CSS file.
+## Reading and setting the value
 
-**Default applied styles:**
+After initialization, the original ID and custom classes identify the visible group. Read its `value` to get the complete address or an empty string. Assigning a value does not move focus or fire user-edit events.
+
+```javascript
+const host = document.getElementById("host");
+host.value = "192.168.1.1";
+console.log(host.value); // "192.168.1.1"
+console.log(new FormData(host.form).get("server_ip")); // "192.168.1.1"
+
+host.addEventListener("input", event => {
+  console.log(event.currentTarget.value);
+});
+host.addEventListener("change", event => {
+  console.log(event.currentTarget.value);
+});
+```
+
+Use `input` for live edits. A bubbling `change` fires on the group when focus leaves it after a change. Moving between octets keeps the edit in progress.
+
+The group exposes `focus()`, `blur()`, `name`, `form`, `required`, `readOnly`, `disabled`, `checkValidity()`, `reportValidity()`, `validationMessage` and `setCustomValidity(message)`. Clear your own custom error with `setCustomValidity("")`.
+
+jQuery's `.val()` reads and writes the same value.
+
+```javascript
+$("#host").val("10.0.0.5");
+console.log($("#host").val()); // "10.0.0.5"
+```
+
+Assigning an invalid nonempty string clears the field and logs a localized warning. Assigning `""` clears it silently.
+
+### Dynamic inputs
+
+The script also initializes inputs added to the document later. Set their attributes before inserting them. The mutation observer processes additions asynchronously.
+
+```javascript
+const gateway = document.createElement("input");
+gateway.setAttribute("type", "ipv4");
+gateway.name = "gateway";
+gateway.setAttribute("aria-label", "Gateway");
+document.querySelector("form").append(gateway);
+```
+
+## Validation and forms
+
+- Each octet must contain one to three digits in the range 0–255. A completely empty address is valid only for optional fields.
+- Native validation runs before the form's `submit` handler. Use `form.requestSubmit()` for programmatic submission with validation.
+- `disabled` excludes the field from submission. `readonly` keeps its value in the form. The `form` attribute can associate the field with a form elsewhere in the document.
+- A form reset restores the original address. Canceling the reset preserves the edit.
+- The script uses the nearest `lang` attribute, then the browser language, with English as the fallback. Messages are available in English, Spanish, French, Italian, Portuguese, German, Chinese, Japanese, Korean, Hindi, Bengali and Urdu. Octets remain in left-to-right order on right-to-left pages.
+
+Always validate the address on the server as well. A browser can submit arbitrary form data, including values from hidden inputs. See [MDN on constraint validation](https://developer.mozilla.org/en-US/docs/Web/HTML/Guides/Constraint_validation).
+
+## Styling and integration
+
+The plugin supplies these defaults. Override them in your stylesheet.
 
 ```css
-/* Style for each individual octet */
 .ipv4-input {
-    width: 35px; /* Can be overridden to 50px for better visibility */
-    text-align: center;
+  width: 35px;
+  text-align: center;
 }
 
-/* Style for the full IP container */
 .ipv4-container {
-    display: inline-flex;
-    align-items: center;
-    width: fit-content;
-    vertical-align: middle;
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  vertical-align: middle;
 }
 
-/* Style for the separators between octets (" . ") */
 .ipv4-container span {
-    margin: 0 5px;
+  margin: 0 5px;
 }
 
-/* Style for error indication (applied dynamically) */
 .ipv4-input.error {
-    background-color: #ffcccc;
+  background-color: #ffcccc;
 }
-
 ```
 
----
+Reserve `.ipv4-container`, `.ipv4-input` and `.ipv4-hidden-input` for the plugin. In v2.1.0 the hidden input lives **inside** the group so it moves and disappears with the visible controls. Use `.ipv4-input` to select the four editable octets. The hidden input retains the original name and, when an ID exists, the `-hidden` ID suffix.
 
-## Reserved Class Names
+## Testing and building
 
-Avoid using the following class names in your HTML to prevent conflicts:
+Open [tests/index.html](tests/index.html) in a browser to run the regression suite against the source script. The invalid assignment cases intentionally produce console warnings. The tests need no server or dependencies.
 
-* `ipv4-input`
-* `ipv4-container`
-* `ipv4-hidden-input`
+Regenerate the production script with the same minifier version used for this release.
 
-> [!CAUTION]
-> Overriding these class names manually may break the script's functionality.
-
----
-
-## Examples
-
-### Setting and Getting Values
-
-**Using Vanilla JavaScript:**
-
-Set a value (`192.168.1.1`) to an input with a specific **ID** (`myip`):
-
-```javascript
-document.getElementById("myip").value = "192.168.1.1";
-
+```sh
+npx --yes --ignore-scripts terser@5.51.4 ipv4Script.js -c -m -o ipv4Script.min.js
 ```
-
-Get the value of an input with a specific **ID** (`myip`):
-
-```javascript
-console.log(document.getElementById("myip").value); // Outputs: "192.168.1.1"
-
-```
-
-**Using jQuery:**
-
-The script ensures full compatibility with jQuery's `.val()` method.
-
-Set value by ID:
-
-```javascript
-$("#myip").val("10.0.0.5");
-
-```
-
-Get value by ID:
-
-```javascript
-const currentIP = $("#myip").val();
-
-```
-
-> [!NOTE]
-> The script intelligently handles selectors. Using `document.querySelectorAll(".your-class")` will now only target the visual container, preventing duplicate values in your logic.
-
-### Console Warnings
-
-If you try to set an invalid IP address programmatically via JavaScript (e.g., `999.999.999.999`), the script will:
-
-1. Clear the visual inputs to prevent invalid states.
-2. Log a warning in the browser console (mimicking native browser behaviour).
-
-```javascript
-document.getElementById("myip").value = "999.0.0.1";
-// Console Warning: The specified value '999.0.0.1' is not a valid IPv4 address.
-
-```
-
-### Dynamically Adding IPv4 Inputs
-
-You can dynamically insert inputs into the DOM, and the script will automatically initialise them.
-
-Add an IPv4 input at the end of the body:
-
-```javascript
-document.body.insertAdjacentHTML('beforeend', '<input type="ipv4" id="new_ip" name="ip_dynamic">');
-
-```
-
-Add an IPv4 input inside a form:
-
-```javascript
-document.querySelector('form').insertAdjacentHTML('beforeend', '<input type="ipv4" name="server_ip">');
-
-```
-
----
-
-## Form Validation
-
-The script integrates seamlessly with standard HTML forms. When a user attempts to submit a form:
-
-* **Validation**: It checks if all octets are present and within the `0-255` range.
-* **Native Feedback**: If an error is found (e.g., a number > 255), the browser will automatically scroll to the field, focus it, and display a native error message (e.g., "Invalid octet") in the user's language.
-* **Submission Block**: The form submission is prevented until the error is resolved.
-
-> [!NOTE]
-> No extra configuration is needed. Just add `required` to your `<input type="ipv4">` if the field is mandatory.
-
----
-
-This README provides a detailed overview of the script's functionality. If you encounter any issues or have feature requests, please check the source code or open an issue.
